@@ -206,7 +206,7 @@
         <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
       </svg>
     </button>
-    <div class="status" id="status">Нажмите и скажите: «200 рублей сыр и молоко»</div>
+    <div class="status" id="status"></div>
     <div class="transcript" id="transcript"></div>
   </div>
 
@@ -397,7 +397,7 @@ function handleText(text) {
   if (navigator.vibrate) navigator.vibrate(40);
   setTimeout(() => {
     if (statusEl.classList.contains('success')) {
-      statusEl.textContent = 'Нажмите и скажите: «200 рублей сыр и молоко»';
+      statusEl.textContent = '';
       statusEl.className = 'status';
     }
   }, 3000);
@@ -506,7 +506,7 @@ if (recognition) {
       isRecording = false;
       micBtn.classList.remove('recording');
       if (!statusEl.classList.contains('success') && !statusEl.classList.contains('error')) {
-        statusEl.textContent = 'Нажмите и скажите: «200 рублей сыр и молоко»';
+        statusEl.textContent = '';
         statusEl.className = 'status';
       }
     }
