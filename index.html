@@ -118,26 +118,6 @@
   }
   .manual button:active { background: #2563eb; }
 
-  .export-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    margin: 0 16px 16px;
-    width: calc(100% - 32px);
-    padding: 12px;
-    background: #1e293b;
-    border: 1px solid #334155;
-    border-radius: 10px;
-    color: #e2e8f0;
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    font-family: inherit;
-  }
-  .export-btn:active { background: #334155; }
-  .export-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-
   .records { padding: 0 16px; }
   .records-header {
     display: flex;
@@ -269,15 +249,6 @@
     padding: 16px;
     -webkit-overflow-scrolling: touch;
   }
-  .export-text {
-    font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', monospace;
-    font-size: 13px;
-    line-height: 1.6;
-    color: #e2e8f0;
-    white-space: pre-wrap;
-    word-break: break-word;
-    margin: 0;
-  }
   .modal-footer {
     padding: 12px 16px;
     display: flex;
@@ -294,10 +265,6 @@
     cursor: pointer;
     font-family: inherit;
   }
-  .export-copy { background: #3b82f6; color: white; }
-  .export-copy:active { background: #2563eb; }
-  .export-download { background: #334155; color: #e2e8f0; }
-  .export-download:active { background: #475569; }
   .confirm-cancel-btn { background: #334155; color: #e2e8f0; }
   .confirm-cancel-btn:active { background: #475569; }
   .confirm-delete-btn { background: #ef4444; color: white; }
@@ -368,26 +335,7 @@
     <button type="submit">+</button>
   </form>
 
-  <button id="exportBtn" class="export-btn">📤 Выгрузить из заметок</button>
-
   <div class="records" id="records"></div>
-</div>
-
-<!-- Export modal -->
-<div id="exportModal" class="modal" role="dialog" aria-modal="true">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h2>📋 Выгрузка из заметок</h2>
-      <button class="modal-close" id="closeModalBtn" aria-label="Закрыть">×</button>
-    </div>
-    <div class="modal-body">
-      <pre class="export-text" id="exportText"></pre>
-    </div>
-    <div class="modal-footer">
-      <button id="copyBtn" class="export-copy">📋 Копировать</button>
-      <button id="downloadBtn" class="export-download">💾 Скачать .txt</button>
-    </div>
-  </div>
 </div>
 
 <!-- Delete confirm modal -->
@@ -533,7 +481,6 @@ const totalTodayEl = document.getElementById('totalToday');
 const totalAllEl = document.getElementById('totalAll');
 const manualForm = document.getElementById('manualForm');
 const manualInput = document.getElementById('manualInput');
-const exportBtn = document.getElementById('exportBtn');
 
 function render() {
   if (records.length === 0) {
@@ -564,7 +511,6 @@ function render() {
   }
   totalTodayEl.textContent = formatMoney(todayTotal);
   totalAllEl.textContent = formatMoney(allTotal);
-  exportBtn.disabled = records.length === 0;
 }
 
 function showSuccess(msg) {
@@ -587,14 +533,12 @@ function handleText(text) {
   const trimmed = String(text || '').trim();
   if (!trimmed) return;
 
-  // 1. Check delete command first
   const deleteMatch = trimmed.match(DELETE_CMD);
   if (deleteMatch) {
     handleDeleteCommand(trimmed, deleteMatch);
     return;
   }
 
-  // 2. Normal add flow
   const parsed = parseDictation(trimmed);
   if (!parsed) {
     showError('Не понял сумму. Скажите например: «200 рублей сыр и молоко»');
@@ -622,14 +566,12 @@ const DELETE_CMD = /(^|\s)(убери|убрать|уберите|удали|у�
 function handleDeleteCommand(text, match) {
   let cleanText = text.replace(DELETE_CMD, ' ').replace(/\s+/g, ' ').trim();
 
-  // "убери всё" / "удали все записи"
   if (/^(всё|все|всё записи|все записи)$/i.test(cleanText)) {
     if (records.length === 0) { showError('Записей нет'); return; }
     showDeleteConfirm(records.slice(), `Все записи`);
     return;
   }
 
-  // "убери последнюю запись" / "удали последнее"
   if (/^последн[юеяи]\w*(\s+запис[ьи]?)?$/i.test(cleanText)) {
     if (records.length === 0) { showError('Записей нет'); return; }
     showDeleteConfirm([records[0]], `Последняя запись`);
@@ -641,7 +583,6 @@ function handleDeleteCommand(text, match) {
     return;
   }
 
-  // Split queries
   const queries = cleanText
     .split(/[+,;]|(?:^|\s)(?:и|плюс)(?=\s|$)/gi)
     .map(s => s.replace(/\s+/g, ' ').trim())
@@ -673,14 +614,12 @@ function matchRecords(queries) {
       const ql = q.toLowerCase().trim();
       if (!ql) continue;
 
-      // Match by amount (if query contains a number)
       const numMatch = ql.match(/\d+(?:[.,]\d+)?/);
       if (numMatch) {
         const num = parseFloat(numMatch[0].replace(',', '.'));
         if (Math.abs(r.amount - num) < 0.01) { isMatch = true; break; }
       }
 
-      // Match by item text (query is substring of item)
       const itemStr = r.items.join(' ').toLowerCase();
       if (itemStr.includes(ql)) { isMatch = true; break; }
     }
@@ -759,99 +698,10 @@ confirmDeleteModal.addEventListener('click', (e) => {
   if (e.target === confirmDeleteModal) closeDeleteModal();
 });
 
-// ===== Export modal =====
-const exportModal = document.getElementById('exportModal');
-const exportTextEl = document.getElementById('exportText');
-const closeModalBtn = document.getElementById('closeModalBtn');
-const copyBtn = document.getElementById('copyBtn');
-const downloadBtn = document.getElementById('downloadBtn');
-
-function buildExportText() {
-  if (records.length === 0) return 'Нет записей для выгрузки.';
-
-  const groups = new Map();
-  for (const r of records) {
-    const d = new Date(r.date);
-    const key = d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(r);
-  }
-
-  const sortedKeys = Array.from(groups.keys()).sort((a, b) => {
-    const [da, ma, ya] = a.split('.').map(Number);
-    const [db, mb, yb] = b.split('.').map(Number);
-    return (yb * 10000 + mb * 100 + db) - (ya * 10000 + ma * 100 + da);
-  });
-
-  const lines = [];
-  for (const key of sortedKeys) {
-    lines.push(`📅 ${key}`);
-    for (const r of groups.get(key)) {
-      const items = r.items.join(', ');
-      lines.push(`  ${items} — ${formatMoney(r.amount)} ₽`);
-    }
-    const dayTotal = groups.get(key).reduce((s, r) => s + r.amount, 0);
-    lines.push(`  За день: ${formatMoney(dayTotal)} ₽`);
-    lines.push('');
-  }
-  const total = records.reduce((s, r) => s + r.amount, 0);
-  lines.push(`═══ Всего: ${formatMoney(total)} ₽ ═══`);
-  return lines.join('\n');
-}
-
-exportBtn.addEventListener('click', () => {
-  exportTextEl.textContent = buildExportText();
-  exportModal.classList.add('open');
-});
-
-closeModalBtn.addEventListener('click', () => {
-  exportModal.classList.remove('open');
-});
-
-exportModal.addEventListener('click', (e) => {
-  if (e.target === exportModal) exportModal.classList.remove('open');
-});
-
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    if (exportModal.classList.contains('open')) exportModal.classList.remove('open');
-    if (confirmDeleteModal.classList.contains('open')) closeDeleteModal();
+  if (e.key === 'Escape' && confirmDeleteModal.classList.contains('open')) {
+    closeDeleteModal();
   }
-});
-
-copyBtn.addEventListener('click', async () => {
-  const text = exportTextEl.textContent;
-  let ok = false;
-  try {
-    await navigator.clipboard.writeText(text);
-    ok = true;
-  } catch (e) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); ok = true; } catch (e2) {}
-    document.body.removeChild(ta);
-  }
-  copyBtn.textContent = ok ? '✓ Скопировано' : '✗ Ошибка';
-  setTimeout(() => { copyBtn.textContent = '📋 Копировать'; }, 1500);
-  if (navigator.vibrate) navigator.vibrate(30);
-});
-
-downloadBtn.addEventListener('click', () => {
-  const text = exportTextEl.textContent;
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `бухгалтерия-${new Date().toISOString().slice(0, 10)}.txt`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  if (navigator.vibrate) navigator.vibrate(30);
 });
 
 // ===== Records handlers =====
