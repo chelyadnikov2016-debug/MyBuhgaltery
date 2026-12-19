@@ -29,9 +29,8 @@
   }
   h1 { font-size: 18px; font-weight: 600; }
   .totals { text-align: right; }
-  .total-today { font-size: 13px; color: #94a3b8; }
-  .total-today b { color: #34d399; font-size: 17px; font-weight: 600; }
-  .total-all { font-size: 11px; color: #64748b; margin-top: 2px; }
+  .total-all { font-size: 13px; color: #94a3b8; }
+  .total-all b { color: #34d399; font-size: 17px; font-weight: 600; }
 
   .mic-container {
     display: flex;
@@ -314,8 +313,7 @@
   <header>
     <h1>💰 Бухгалтерия</h1>
     <div class="totals">
-      <div class="total-today">Сегодня <b id="totalToday">0</b> ₽</div>
-      <div class="total-all">Всего: <span id="totalAll">0</span> ₽</div>
+      <div class="total-all">Всего: <b id="totalAll">0</b> ₽</div>
     </div>
   </header>
 
@@ -477,7 +475,6 @@ const micBtn = document.getElementById('micBtn');
 const statusEl = document.getElementById('status');
 const transcriptEl = document.getElementById('transcript');
 const recordsEl = document.getElementById('records');
-const totalTodayEl = document.getElementById('totalToday');
 const totalAllEl = document.getElementById('totalAll');
 const manualForm = document.getElementById('manualForm');
 const manualInput = document.getElementById('manualInput');
@@ -503,13 +500,8 @@ function render() {
     recordsEl.innerHTML = html.join('');
   }
 
-  const todayStr = new Date().toDateString();
-  let todayTotal = 0, allTotal = 0;
-  for (const r of records) {
-    allTotal += r.amount;
-    if (new Date(r.date).toDateString() === todayStr) todayTotal += r.amount;
-  }
-  totalTodayEl.textContent = formatMoney(todayTotal);
+  let allTotal = 0;
+  for (const r of records) allTotal += r.amount;
   totalAllEl.textContent = formatMoney(allTotal);
 }
 
