@@ -1,1 +1,520 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Голосовой учёт</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding-bottom: 40px;
+  }
+  .app { max-width: 600px; margin: 0 auto; }
 
+  header {
+    padding: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #1e293b;
+  }
+  h1 { font-size: 18px; font-weight: 600; }
+  .totals { text-align: right; }
+  .total-today { font-size: 13px; color: #94a3b8; }
+  .total-today b { color: #34d399; font-size: 17px; font-weight: 600; }
+  .total-all { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+  .mic-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 28px 16px 20px;
+    gap: 14px;
+  }
+  .mic-btn {
+    width: 96px; height: 96px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    border: none;
+    color: white;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 8px 24px rgba(59, 130, 246, 0.4);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .mic-btn:active { transform: scale(0.95); }
+  .mic-btn.recording {
+    background: linear-gradient(135deg, #ef4444, #f97316);
+    box-shadow: 0 8px 24px rgba(239, 68, 68, 0.5);
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5), 0 8px 24px rgba(239, 68, 68, 0.5); }
+    50% { box-shadow: 0 0 0 18px rgba(239, 68, 68, 0), 0 8px 24px rgba(239, 68, 68, 0.5); }
+  }
+  .mic-btn svg { width: 42px; height: 42px; }
+
+  .status {
+    font-size: 13px;
+    color: #94a3b8;
+    text-align: center;
+    max-width: 320px;
+    line-height: 1.4;
+    min-height: 18px;
+  }
+  .status.success { color: #34d399; }
+  .status.error { color: #f87171; }
+
+  .transcript {
+    font-size: 15px;
+    color: #cbd5e1;
+    text-align: center;
+    min-height: 22px;
+    font-style: italic;
+    max-width: 90%;
+    word-break: break-word;
+  }
+
+  .manual {
+    padding: 0 16px 16px;
+    display: flex;
+    gap: 8px;
+  }
+  .manual input {
+    flex: 1;
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #e2e8f0;
+    padding: 12px 14px;
+    border-radius: 10px;
+    font-size: 15px;
+    outline: none;
+    min-width: 0;
+  }
+  .manual input:focus { border-color: #3b82f6; }
+  .manual input::placeholder { color: #64748b; }
+  .manual button {
+    background: #3b82f6;
+    color: white;
+    border: none;
+    padding: 0 18px;
+    border-radius: 10px;
+    font-size: 18px;
+    font-weight: 600;
+    cursor: pointer;
+    min-width: 48px;
+  }
+  .manual button:active { background: #2563eb; }
+
+  .records { padding: 0 16px; }
+  .records-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0 12px;
+    font-size: 13px;
+    color: #64748b;
+  }
+  .clear-btn {
+    background: none;
+    border: none;
+    color: #ef4444;
+    font-size: 12px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+  }
+  .clear-btn:active { background: #1e293b; }
+
+  .record {
+    background: #1e293b;
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .record-info { flex: 1; min-width: 0; }
+  .record-items {
+    font-size: 15px;
+    color: #f1f5f9;
+    word-break: break-word;
+    line-height: 1.35;
+  }
+  .record-date {
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 3px;
+  }
+  .record-amount {
+    font-size: 16px;
+    font-weight: 600;
+    color: #34d399;
+    white-space: nowrap;
+  }
+  .record-delete {
+    background: none;
+    border: none;
+    color: #64748b;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 6px;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .record-delete:active { background: #334155; color: #ef4444; }
+
+  .empty {
+    text-align: center;
+    color: #475569;
+    padding: 32px 20px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .empty i { color: #64748b; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>💰 Учёт</h1>
+    <div class="totals">
+      <div class="total-today">Сегодня <b id="totalToday">0</b> ₽</div>
+      <div class="total-all">Всего: <span id="totalAll">0</span> ₽</div>
+    </div>
+  </header>
+
+  <div class="mic-container">
+    <button id="micBtn" class="mic-btn" aria-label="Голосовой ввод">
+      <svg viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
+        <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+      </svg>
+    </button>
+    <div class="status" id="status">Нажмите и скажите: «200 рублей сыр и молоко»</div>
+    <div class="transcript" id="transcript"></div>
+  </div>
+
+  <form class="manual" id="manualForm">
+    <input id="manualInput" type="text" placeholder="Или введите текстом..." autocomplete="off">
+    <button type="submit">+</button>
+  </form>
+
+  <div class="records" id="records"></div>
+</div>
+
+<script>
+// ===== Storage =====
+let records = [];
+try {
+  records = JSON.parse(localStorage.getItem('gb_records') || '[]');
+  if (!Array.isArray(records)) records = [];
+} catch (e) { records = []; }
+
+function save() {
+  try { localStorage.setItem('gb_records', JSON.stringify(records)); } catch (e) {}
+}
+
+// ===== Number parsing =====
+const NUM_UNITS = { один:1, одна:1, одно:1, два:2, две:2, три:3, четыре:4, пять:5, шесть:6, семь:7, восемь:8, девять:9 };
+const NUM_TEENS = { десять:10, одиннадцать:11, двенадцать:12, тринадцать:13, четырнадцать:14, пятнадцать:15, шестнадцать:16, семнадцать:17, восемнадцать:18, девятнадцать:19 };
+const NUM_TENS = { двадцать:20, тридцать:30, сорок:40, пятьдесят:50, шестьдесят:60, семьдесят:70, восемьдесят:80, девяносто:90 };
+const NUM_HUNDREDS = { сто:100, двести:200, триста:300, четыреста:400, пятьсот:500, шестьсот:600, семьсот:700, восемьсот:800, девятьсот:900 };
+const THOUSANDS = ['тысяча', 'тысячи', 'тысяч', 'тыща', 'тыщи', 'тыщ'];
+
+function numWordVal(w) {
+  if (w in NUM_UNITS) return NUM_UNITS[w];
+  if (w in NUM_TEENS) return NUM_TEENS[w];
+  if (w in NUM_TENS) return NUM_TENS[w];
+  if (w in NUM_HUNDREDS) return NUM_HUNDREDS[w];
+  return null;
+}
+function isNumWord(w) { return numWordVal(w) !== null || THOUSANDS.includes(w); }
+
+function stripCurrency(s) {
+  return s
+    .replace(/₽/g, ' ')
+    .replace(/(^|\s)руб(?:лей|ль|ля)?(?=\s|$|[,.])/gi, '$1 ')
+    .replace(/(^|\s)рэ(?=\s|$|[,.])/gi, '$1 ')
+    .replace(/(^|\s)р(?=\s|$|[,.])/gi, '$1 ')
+    .replace(/(^|\s)коп(?:еек|ейка|ейки)?(?=\s|$|[,.])/gi, '$1 ');
+}
+
+function parseDictation(text) {
+  const original = String(text || '');
+  let t = original.toLowerCase()
+    .replace(/[^а-яёa-z0-9\s+.,;₽]/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Remove command words
+  t = t.replace(/(^|\s)(запиши|записать|запишите|запишем|добавь|добавить|добавьте|потратил[аи]?|купил[аи]?|расход|потрачено|потратила|внеси|внести|отметь|зафиксируй)(?=\s|$)/gi, ' ')
+       .replace(/\s+/g, ' ')
+       .trim();
+
+  // Extract amount
+  let amount = null, amountRaw = '';
+
+  const digitMatch = t.match(/(\d+(?:[.,]\d+)?)/);
+  if (digitMatch) {
+    amount = parseFloat(digitMatch[1].replace(',', '.'));
+    amountRaw = digitMatch[0];
+  } else {
+    const words = t.split(' ');
+    outer: for (let start = 0; start < words.length; start++) {
+      if (!isNumWord(words[start])) continue;
+      let cur = 0, total = 0;
+      const seq = [];
+      for (let j = start; j < words.length; j++) {
+        const w = words[j];
+        if (THOUSANDS.includes(w)) { total += (cur || 1) * 1000; cur = 0; seq.push(w); continue; }
+        const v = numWordVal(w);
+        if (v === null) break;
+        cur += v;
+        seq.push(w);
+      }
+      total += cur;
+      if (total > 0) {
+        amount = total;
+        amountRaw = seq.join(' ');
+        break outer;
+      }
+    }
+  }
+
+  if (amount === null || !isFinite(amount) || amount <= 0) return null;
+
+  // Remove amount from text
+  let rest = t;
+  if (amountRaw) rest = rest.replace(amountRaw, ' ');
+  rest = stripCurrency(rest);
+  rest = rest.replace(/\s+/g, ' ').trim();
+
+  // Split into items
+  const parts = rest.split(/[+,;]|(?:^|\s)(?:и|плюс)(?=\s|$)/gi);
+  let items = parts
+    .map(s => s.replace(/\s+/g, ' ').trim())
+    .map(s => s.replace(/^[.,:;\s]+|[.,:;\s]+$/g, ''))
+    .map(s => s.replace(/^(за|на)\s+/i, '').replace(/\s+(за|на)$/i, ''))
+    .filter(s => s.length > 0);
+
+  return { amount, items, raw: original };
+}
+
+// ===== UI refs =====
+const micBtn = document.getElementById('micBtn');
+const statusEl = document.getElementById('status');
+const transcriptEl = document.getElementById('transcript');
+const recordsEl = document.getElementById('records');
+const totalTodayEl = document.getElementById('totalToday');
+const totalAllEl = document.getElementById('totalAll');
+const manualForm = document.getElementById('manualForm');
+const manualInput = document.getElementById('manualInput');
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+function formatMoney(n) {
+  return Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+}
+function formatDate(iso) {
+  const d = new Date(iso);
+  const now = new Date();
+  const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
+  const time = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return `Сегодня, ${time}`;
+  if (d.toDateString() === yesterday.toDateString()) return `Вчера, ${time}`;
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) + `, ${time}`;
+}
+
+function render() {
+  if (records.length === 0) {
+    recordsEl.innerHTML = '<div class="empty">Пока нет записей.<br>Нажмите на микрофон и скажите:<br><i>«Запиши 200 рублей сыр и молоко»</i></div>';
+  } else {
+    const html = [];
+    html.push(`<div class="records-header"><span>Записей: ${records.length}</span><button class="clear-btn" id="clearBtn">Очистить всё</button></div>`);
+    for (const r of records) {
+      html.push(`
+        <div class="record">
+          <div class="record-info">
+            <div class="record-items">${escapeHtml(r.items.join(', '))}</div>
+            <div class="record-date">${formatDate(r.date)}</div>
+          </div>
+          <div class="record-amount">${formatMoney(r.amount)} ₽</div>
+          <button class="record-delete" data-id="${r.id}" aria-label="Удалить">×</button>
+        </div>
+      `);
+    }
+    recordsEl.innerHTML = html.join('');
+  }
+
+  const todayStr = new Date().toDateString();
+  let todayTotal = 0, allTotal = 0;
+  for (const r of records) {
+    allTotal += r.amount;
+    if (new Date(r.date).toDateString() === todayStr) todayTotal += r.amount;
+  }
+  totalTodayEl.textContent = formatMoney(todayTotal);
+  totalAllEl.textContent = formatMoney(allTotal);
+}
+
+function handleText(text) {
+  const parsed = parseDictation(text);
+  if (!parsed) {
+    statusEl.textContent = 'Не понял сумму. Скажите например: «200 рублей сыр и молоко»';
+    statusEl.className = 'status error';
+    return;
+  }
+  const items = parsed.items.length ? parsed.items : ['Без описания'];
+  const record = {
+    id: Date.now() + Math.floor(Math.random() * 1000),
+    amount: parsed.amount,
+    items,
+    date: new Date().toISOString(),
+    raw: parsed.raw
+  };
+  records.unshift(record);
+  save();
+  render();
+  statusEl.textContent = `✓ ${formatMoney(parsed.amount)} ₽ — ${items.join(', ')}`;
+  statusEl.className = 'status success';
+  transcriptEl.textContent = '';
+  if (navigator.vibrate) navigator.vibrate(40);
+  setTimeout(() => {
+    if (statusEl.classList.contains('success')) {
+      statusEl.textContent = 'Нажмите и скажите: «200 рублей сыр и молоко»';
+      statusEl.className = 'status';
+    }
+  }, 3000);
+}
+
+// Delete / clear
+recordsEl.addEventListener('click', (e) => {
+  const target = e.target;
+  if (target.classList.contains('record-delete')) {
+    const id = Number(target.dataset.id);
+    records = records.filter(r => r.id !== id);
+    save();
+    render();
+  } else if (target.id === 'clearBtn') {
+    if (confirm('Удалить все записи?')) {
+      records = [];
+      save();
+      render();
+    }
+  }
+});
+
+// Manual form
+manualForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const val = manualInput.value.trim();
+  if (!val) return;
+  handleText(val);
+  manualInput.value = '';
+});
+
+// ===== Speech Recognition =====
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+let isRecording = false;
+
+if (SR) {
+  recognition = new SR();
+  recognition.lang = 'ru-RU';
+  recognition.interimResults = true;
+  recognition.continuous = false;
+  recognition.maxAlternatives = 1;
+}
+
+micBtn.addEventListener('click', () => {
+  if (!recognition) {
+    statusEl.textContent = 'Голосовой ввод не поддерживается этим браузером. Используйте поле ниже.';
+    statusEl.className = 'status error';
+    return;
+  }
+  if (isRecording) {
+    try { recognition.stop(); } catch (e) {}
+    return;
+  }
+  startRecording();
+});
+
+function startRecording() {
+  isRecording = true;
+  micBtn.classList.add('recording');
+  statusEl.textContent = 'Слушаю...';
+  statusEl.className = 'status';
+  transcriptEl.textContent = '';
+  try {
+    recognition.start();
+  } catch (e) {
+    isRecording = false;
+    micBtn.classList.remove('recording');
+    statusEl.textContent = 'Ошибка запуска микрофона';
+    statusEl.className = 'status error';
+  }
+}
+
+if (recognition) {
+  recognition.onresult = (e) => {
+    let finalText = '';
+    let interimText = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalText += t;
+      else interimText += t;
+    }
+    transcriptEl.textContent = finalText || interimText;
+    if (finalText.trim()) {
+      handleText(finalText.trim());
+    }
+  };
+
+  recognition.onerror = (e) => {
+    if (e.error === 'no-speech') {
+      statusEl.textContent = 'Ничего не услышал, попробуйте ещё раз';
+      statusEl.className = 'status error';
+    } else if (e.error === 'not-allowed') {
+      statusEl.textContent = 'Нет доступа к микрофону. Разрешите доступ в настройках.';
+      statusEl.className = 'status error';
+    } else if (e.error !== 'aborted') {
+      statusEl.textContent = 'Ошибка: ' + e.error;
+      statusEl.className = 'status error';
+    }
+    isRecording = false;
+    micBtn.classList.remove('recording');
+  };
+
+  recognition.onend = () => {
+    if (isRecording) {
+      isRecording = false;
+      micBtn.classList.remove('recording');
+      if (!statusEl.classList.contains('success') && !statusEl.classList.contains('error')) {
+        statusEl.textContent = 'Нажмите и скажите: «200 рублей сыр и молоко»';
+        statusEl.className = 'status';
+      }
+    }
+  };
+}
+
+// Init
+render();
+</script>
+</body>
+</html>
